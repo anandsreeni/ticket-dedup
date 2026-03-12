@@ -5,7 +5,7 @@ class AppConfig:
     sbert_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     # ✅ keep this (we will use it to filter clusters)
-    similarity_threshold: float = 0.80
+    similarity_threshold: float = 0.90
     
 
     # DBSCAN uses cosine DISTANCE (lower eps = stricter)

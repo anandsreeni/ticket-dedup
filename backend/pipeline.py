@@ -77,14 +77,11 @@ class TicketDedupPipeline:
         out["cluster_id"] = labels
         return out
     def cluster_within_dataset(self, df: pd.DataFrame) -> pd.DataFrame:
-        """
-        Upload ONE dataset -> cluster duplicates within it using SBERT + DBSCAN.
-        Then filter clusters using similarity_threshold so only strong duplicates remain.
-        """
+    
         df = preprocess_dataframe(df, self.cfg.text_col)
 
         texts = df[self.cfg.text_col].tolist()
-        emb = self.embedder.encode(texts)  # normalized embeddings
+        emb = self.embedder.encode(texts)
 
         labels = dbscan_cluster(
             emb,
@@ -94,8 +91,8 @@ class TicketDedupPipeline:
 
         out = df.copy()
         out["cluster_id"] = labels
+        out["explainability"] = ""
 
-        # --- Filter clusters using similarity_threshold ---
         sim_threshold = self.cfg.similarity_threshold
         final_labels = labels.copy()
 
@@ -109,22 +106,29 @@ class TicketDedupPipeline:
                 continue
 
             sub = emb[idx]
-            sim = sub @ sub.T  # cosine similarity because embeddings are normalized
+            sim = sub @ sub.T
             np.fill_diagonal(sim, -np.inf)
 
-            # each ticket must have at least 1 partner >= threshold
             has_partner = (sim >= sim_threshold).any(axis=1)
 
             for k, ok in enumerate(has_partner):
                 if not ok:
                     final_labels[idx[k]] = -1
 
-            # if cluster becomes too small after filtering, remove it
             remaining = np.sum(final_labels[idx] == cid)
             if remaining < 2:
                 final_labels[idx] = -1
+                continue
+
+            # 🧠 Add explainability (compare to first item in cluster)
+            base_idx = idx[0]
+            base_text = df.iloc[base_idx][self.cfg.text_col]
+
+            for i in idx:
+                if final_labels[i] != -1:
+                    compare_text = df.iloc[i][self.cfg.text_col]
+                    explanation = simple_overlap_explain(base_text, compare_text)
+                    out.at[i, "explainability"] = explanation
 
         out["cluster_id"] = final_labels
         return out
-    
-    

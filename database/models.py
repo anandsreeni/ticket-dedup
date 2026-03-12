@@ -30,6 +30,7 @@ def create_tables():
 
     # ---------------------------
     # TICKETS (actual data)
+    # ✅ Added: email + auto_response
     # ---------------------------
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tickets (
@@ -37,7 +38,9 @@ def create_tables():
         upload_id INTEGER NOT NULL,
         ticket_id TEXT NOT NULL,
         ticket_text TEXT NOT NULL,
+        email TEXT NOT NULL,
         cluster_id INTEGER DEFAULT -1,
+        auto_response TEXT,
         FOREIGN KEY (upload_id) REFERENCES uploads(id)
             ON DELETE CASCADE
     )
